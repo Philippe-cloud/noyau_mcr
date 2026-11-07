@@ -19,6 +19,7 @@ Le corpus fourni est celui de la **Méthode de Conceptualisation Relativisée (M
 - [Utilisation en local](#utilisation-en-local)
 - [Organisation du dépôt](#organisation-du-dépôt)
 - [Limites](#limites)
+- [Licence](#licence)
 
 ## Principes
 
@@ -145,3 +146,12 @@ interface/, noyau_app.py   application de bureau
 - Les règles et les seuils ne sont pas encore des éléments du graphe tracés et versionnés comme le reste.
 - La recherche des concepts pour une question libre est lexicale, et les règles proposées sont induites par comptage.
 - Les données des pages en ligne restent dans le navigateur de chaque visiteur : elles ne remontent au projet que si on les exporte.
+
+## Licence
+
+Copyright © 2026 Philippe Lacassaigne. Usage, copie et modification autorisés **à des fins non commerciales**, en citant l'auteur :
+
+- **textes, méthode, étiquettes et données** : [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt) ;
+- **code** : [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.md).
+
+Les œuvres de Mioara Mugur-Schächter et les extraits cités restent soumis aux droits de leurs auteurs et éditeurs. Pour un usage commercial, contacter l'auteur. Détails dans [LICENSE.md](LICENSE.md).
