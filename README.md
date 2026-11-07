@@ -101,6 +101,8 @@ Le dossier `connecteur/` contient un serveur MCP (*Model Context Protocol*) à h
 
 Le connecteur ne voit que ce qui passe par lui : ce que l'IA tire de sa mémoire ou du web apparaît comme un écart entre sa réponse et son chemin réel. Procédure de mise en ligne pas à pas : `connecteur/README.md`. Test local : `node connecteur/test_local.mjs`.
 
+Le même serveur accueille des **archives étiquetées** : l'IA dépose des documents et propose leurs étiquettes, seul un humain les valide depuis une page distincte, puis l'IA infère sur les étiquettes avant d'ouvrir les textes. Deux adresses par espace (avec et sans étiquettes) permettent de comparer les réponses. Essai prêt à l'emploi : `exemples/pilote_archive/`. Test local : `node connecteur/test_archive.mjs`.
+
 ## Utilisation en local
 
 Python 3.10 ou plus :
@@ -129,9 +131,10 @@ applications/etiqueteuse/  application « Étiqueteuse »
 applications/trajectoire/  application « Trajectoire » (étiquette minimale, trajectoire, arbre des vues, questions au noyau)
 corpus/mcr/entrees/    corpus_mcr.json, validations/, trajectoires/, propositions_ia/
 corpus/mcr/audits_ia/  réponses d'IA à auditer (séparées de la boucle)
-connecteur/            connecteur « témoin » MCP (Cloudflare Workers)
-exemples/              réponses d'IA de test, garde-fous, données simulées, exemple de filiation
-modeles/               fiche d'audit de validation (Word)
+connecteur/            connecteur « témoin » MCP (Cloudflare Workers) et archives étiquetées (archive.js)
+exemples/              réponses d'IA de test, garde-fous, données simulées, exemple de filiation,
+  pilote_archive/      essai A/B : 20 documents piégés, questions, grille de notation
+modeles/               fiche d'audit de validation (Word), schéma de l'étiquette minimale v0.2
 interface/, noyau_app.py   application de bureau
 .github/workflows/     boucle et publication des pages, audit d'IA, exe Windows
 ```

@@ -9,9 +9,12 @@
 //   GET  /journal?cle=…       liste des sessions et comparaison déclaré / réel (clé = secret JOURNAL_KEY)
 //   GET  /journal.json?cle=…&session=…   journal brut d'une session
 //   GET  /                    page d'accueil
+//   /a/…, /espaces/nouveau    archives étiquetées (voir archive.js)
 import CORPUS from "./corpus.json";
+import { routerArchive } from "./archive.js";
+export { ArchiveEspace } from "./archive.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const PROTOCOLES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const STATUT_LECTURE = "proposé par l'IA, non validé par l'autorité";
 const D = Object.fromEntries(CORPUS.documents.map(d => [d.id, d]));
@@ -228,6 +231,17 @@ async function traiter(msg, env, session) {
   return err(id, -32601, "Méthode inconnue : " + method);
 }
 
+// Vérifie le mot de passe (secret JOURNAL_KEY) passé en ?cle=… ; renvoie une réponse de refus, ou null si la clé est bonne.
+function cleValide(env, url) {
+  const attendue = env && typeof env.JOURNAL_KEY === "string" ? env.JOURNAL_KEY.trim() : "";
+  const donnee = (url.searchParams.get("cle") || "").trim();
+  const t = { "content-type": "text/plain; charset=utf-8" };
+  if (!attendue) return new Response("Le mot de passe n'est pas configuré sur le serveur (secret JOURNAL_KEY absent de ce déploiement).", { status: 503, headers: t });
+  if (!donnee) return new Response("Ajoutez votre mot de passe à la fin de l'adresse : ?cle=VOTREMOTDEPASSE", { status: 403, headers: t });
+  if (donnee !== attendue) return new Response(`Mot de passe incorrect (reçu : ${donnee.length} caractère(s)). Évitez les caractères # & + % ? et les espaces.`, { status: 403, headers: t });
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -246,17 +260,16 @@ export default {
       return Response.json({ connecteur: "noyau-mcr-temoin", version: VERSION, stockage_durable_relie: !!(env && env.JOURNAL), ecritures_serialisees: !!(env && env.SESSIONS),
         mot_de_passe_configure: !!(env && env.JOURNAL_KEY), sessions_enregistrees: n, heure_serveur: new Date().toISOString() });
     }
+    const archive = await routerArchive(request, env, url, { kv, page, esc, cleValide });
+    if (archive) return archive;
     if (url.pathname === "/journal" || url.pathname === "/journal.json") {
-      const attendue = env && typeof env.JOURNAL_KEY === "string" ? env.JOURNAL_KEY.trim() : "";
-      const donnee = (url.searchParams.get("cle") || "").trim();
-      if (!attendue) return new Response("Le mot de passe du journal n'est pas configuré sur le serveur (secret JOURNAL_KEY absent de ce déploiement).", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
-      if (!donnee) return new Response("Ajoutez votre mot de passe à la fin de l'adresse : /journal?cle=VOTREMOTDEPASSE", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
-      if (donnee !== attendue) return new Response(`Mot de passe incorrect (reçu : ${donnee.length} caractère(s)). Évitez les caractères # & + % ? et les espaces.`, { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+      const refus = cleValide(env, url); if (refus) return refus;
       if (url.pathname === "/journal.json") { const s = await lireSession(env, url.searchParams.get("session")); return new Response(s ? JSON.stringify({ ...s, essais: essais(s).essais.map(e => ({ essai: e.n, ...comparerEssai(e.appels, e.declaration) })) }, null, 1) : "{}", { headers: { "content-type": "application/json" } }); }
       return pageJournal(env, url);
     }
     return page("Témoin du noyau MCR", `<h1>Témoin du noyau MCR</h1><p>Serveur MCP : une IA peut explorer le corpus de la MCR avec des outils (chercher, lire un document, lire une notion, voir les relations). Chaque appel est enregistré par ce serveur, indépendamment de ce que l'IA déclare.</p>
       <p>Adresse à donner à l'IA : <code>${esc(url.origin)}/mcp</code></p>${env && env.JOURNAL ? "" : '<p style="color:#b45309"><b>Attention :</b> aucun stockage durable n\'est relié (liaison KV « JOURNAL » absente). Le journal est gardé en mémoire et peut être perdu à tout moment.</p>'}
+      <p>Archives étiquetées : un espace par organisation ou par essai, créé avec <code>/espaces/nouveau?cle=…&amp;nom=…</code>. L'IA y dépose des documents et propose leurs étiquettes ; seul un humain les valide.</p>
       <p class="m">Version ${VERSION} · ${CORPUS.documents.length} documents · ${CORPUS.notions.length} notions · ${CORPUS.relations.length} relations</p>`);
   }
 };

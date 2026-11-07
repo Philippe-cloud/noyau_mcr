@@ -36,3 +36,24 @@ Posez à Claude une question sur la MCR en lui demandant d'utiliser le connecteu
 - Version 0.1 : les appels d'une même session sont écrits les uns après les autres ; des appels simultanés pourraient se chevaucher.
 - Les résumés et définitions servis sont ceux du corpus, au statut « proposé, non validé » tant que Mioara ne les a pas validés. Pour mettre à jour les données : régénérer `corpus.json` à partir de `corpus/mcr/entrees/corpus_mcr.json`.
 - Test local : `node connecteur/test_local.mjs` (Node 22 ou plus) simule une IA qui embellit son chemin.
+
+## Archives étiquetées (v0.3)
+
+Le même serveur accueille des **espaces d'archives** : une organisation, ou un essai, par espace. L'IA y dépose des documents et **propose** leur étiquette ; **seul un humain la valide**, depuis une page web dont l'adresse est distincte de celle de l'IA. L'IA infère ensuite sur les étiquettes et n'ouvre que les documents utiles. Code : `archive.js` ; étiquette : `modeles/etiquette_minimale_mcr_v0.2.schema.json`.
+
+**Créer un espace** : ouvrir `https://noyau-mcr.<sous-domaine>.workers.dev/espaces/nouveau?cle=<JOURNAL_KEY>&nom=pilote`. La page affiche trois adresses, une seule fois :
+- `…/a/<jeton>/mcp` : connecteur pour l'IA **avec étiquettes** (condition B du test) ;
+- `…/a/<jeton>/mcp-sans-etiquettes` : connecteur **documents seuls** (condition A) ;
+- `…/a/h/<autre jeton>/` : page **humaine** pour déposer, valider, corriger ou refuser, et exporter les étiquettes.
+
+**Outils de l'IA (condition B)** : `filtrer_etiquettes` (point de départ), `lire_etiquette`, `lire_document` (précédé d'un rappel de l'étiquette et d'avertissements : brouillon, périmé, remplacé, non validé), `chercher`, `deposer_document`, `proposer_etiquette`, `declarer_chemin`. Aucun outil ne permet à l'IA de valider.
+**Condition A** : `lister_documents`, `lire_document`, `chercher`, `declarer_chemin`, sans aucune information d'étiquette.
+
+**Règles** :
+- une étiquette proposée reste « proposée, non validée » ; une nouvelle proposition sur une étiquette validée est gardée dans l'historique sans l'écraser ;
+- une validation est signée (nom, rôle, date) ; si l'humain modifie la proposition, l'étiquette est « corrigée », et l'original reste dans l'historique ;
+- `usage.ia = non_autorisee` : l'IA ne voit jamais le texte, dans les deux conditions ;
+- quand un document déclare en remplacer un autre, l'ancien est marqué « remplacé par » ;
+- l'export JSON contient les étiquettes, pas les textes.
+
+**À savoir** : les textes déposés sont stockés chez Cloudflare, dans votre compte. Pour un essai, n'y mettez que des documents publics ou non confidentiels. Test local : `node connecteur/test_archive.mjs`.

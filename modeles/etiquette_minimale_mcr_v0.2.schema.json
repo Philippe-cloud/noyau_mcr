@@ -1,0 +1,95 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/Philippe-cloud/noyau_mcr/modeles/etiquette_minimale_mcr_v0.2.schema.json",
+ "title": "Étiquette minimale · profil MCR v0.2",
+ "description": "Trois réponses humaines (origine, angle, usage) ; le reste est automatique ou proposé. v0.2 ajoute le statut du document, le remplacement de version, un profil de domaine et un bloc d'extensions. Les extensions ajoutent des champs, elles n'en retirent jamais. Licence CC BY-NC-SA 4.0.",
+ "type": "object",
+ "required": ["profil", "auto", "origine", "angle", "usage", "statut_document", "validation"],
+ "properties": {
+  "profil": { "const": "etiquette-minimale-mcr-v0.2" },
+  "profil_domaine": {
+   "type": "string",
+   "description": "Profil de domaine qui ajoute ses propres champs dans « extensions » : general (par défaut), juridique, batiment, scientifique, ou un profil défini par une extension.",
+   "default": "general"
+  },
+  "auto": {
+   "type": "object",
+   "description": "Rempli par le système au dépôt, jamais par l'IA.",
+   "properties": {
+    "identifiant": { "type": "string" },
+    "titre": { "type": "string" },
+    "auteur": { "type": ["string", "null"] },
+    "date": { "type": ["string", "null"] },
+    "source": { "type": ["string", "null"], "description": "lien ou chemin d'origine" },
+    "empreinte_sha256": { "type": "string" },
+    "taille": { "type": "integer" },
+    "depose_le": { "type": "string" },
+    "depose_par": { "type": ["string", "null"] }
+   }
+  },
+  "origine": {
+   "type": "object",
+   "description": "Q1 · D'où vient ce document ?",
+   "properties": {
+    "nature": { "enum": [null, "original", "repris"] },
+    "part_ia": { "enum": [null, "non", "un_peu", "beaucoup"] },
+    "a_partir_de": { "type": ["string", "null"], "description": "sources ou documents dont il dérive" }
+   }
+  },
+  "angle": {
+   "type": ["string", "null"],
+   "description": "Q2 · Visée, point de vue, et ce qui n'est pas traité (la vue)."
+  },
+  "usage": {
+   "type": "object",
+   "description": "Q3 · Qui peut le lire, et l'IA peut-elle l'ouvrir ?",
+   "properties": {
+    "lecture": { "enum": [null, "interne", "publique"] },
+    "ia": { "enum": [null, "autorisee", "non_autorisee"], "description": "non_autorisee : l'IA ne voit que l'étiquette, jamais le texte" }
+   }
+  },
+  "statut_document": {
+   "enum": [null, "brouillon", "valide", "perime"],
+   "description": "État du document lui-même (distinct de la validation de l'étiquette)."
+  },
+  "remplace": { "type": ["string", "null"], "description": "identifiant du document que celui-ci remplace" },
+  "remplace_par": { "type": ["string", "null"], "description": "rempli par le système quand un autre document déclare remplacer celui-ci" },
+  "extensions": {
+   "type": "object",
+   "description": "Champs ajoutés par un profil ou une extension. Chaque clé est le nom de l'extension.",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "version": { "type": "string" },
+     "auteur": { "type": "string", "description": "qui a créé l'extension (sa propre filiation)" },
+     "champs": { "type": "object" }
+    },
+    "required": ["champs"]
+   }
+  },
+  "validation": {
+   "type": "object",
+   "properties": {
+    "statut": { "enum": ["vide", "proposee", "validee", "corrigee", "refusee"], "description": "validee ou corrigee : seul un humain peut l'attribuer" },
+    "par": { "type": ["string", "null"] },
+    "role": { "enum": [null, "auteur", "autorite", "referent"] },
+    "date": { "type": ["string", "null"] },
+    "commentaire": { "type": ["string", "null"] }
+   }
+  },
+  "historique": {
+   "type": "array",
+   "description": "Toutes les propositions et décisions successives : l'original d'une étiquette corrigée est conservé.",
+   "items": {
+    "type": "object",
+    "properties": {
+     "quand": { "type": "string" },
+     "action": { "enum": ["proposition", "validation", "correction", "refus"] },
+     "par": { "type": ["string", "null"] },
+     "type_agent": { "enum": ["ia", "humain"] },
+     "contenu": { "type": "object" }
+    }
+   }
+  }
+ }
+}

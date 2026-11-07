@@ -18,3 +18,12 @@ class_name = "SessionJournal"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SessionJournal"]
+
+# Un Durable Object par espace d'archive : déposer, proposer, valider s'y font une opération après l'autre.
+[[durable_objects.bindings]]
+name = "ARCHIVES"
+class_name = "ArchiveEspace"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ArchiveEspace"]
