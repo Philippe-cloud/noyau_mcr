@@ -258,20 +258,20 @@ async function executer(env, esp, mode, nom, a, client) {
     if (a.profil_domaine) L = L.filter(e => e.profil_domaine === a.profil_domaine);
     if (a.mots) { const m = norm(a.mots).split(/\s+/).filter(x => x.length > 2);
       L = L.filter(e => m.some(x => norm([e.auto.titre, e.angle, e.origine.a_partir_de].join(" ")).includes(x))); }
-    return { texte: JSON.stringify({ nombre: L.length, etiquettes: L.map(resume) }, null, 1), lus: L.map(e => "E:" + e.auto.identifiant) };
+    return { texte: JSON.stringify({ nombre: L.length, etiquettes: L.map(resume) }, null, 1), vus: L.map(e => "E:" + e.auto.identifiant) };
   }
   if (nom === "lire_etiquette") { const d = await espace(env, esp, "lire", { id: a.id, sans_texte: true }); if (d.erreur) return { texte: d.erreur, erreur: true };
     const { historique, ...reste } = d.etq; return { texte: JSON.stringify({ ...reste, avertissements: avertissements(d.etq), historique: historique.slice(-5) }, null, 1), lus: ["E:" + a.id] }; }
   if (nom === "lire_document") {
     const d0 = await espace(env, esp, "lire", { id: a.id, sans_texte: true }); if (d0.erreur) return { texte: d0.erreur, erreur: true };
     const e = d0.etq;
-    if (e.usage.ia === "non_autorisee") return { texte: sans ? `Accès refusé : ce document n'est pas ouvert à l'IA.` : `Accès refusé : l'étiquette de ${a.id} n'autorise pas l'IA à ouvrir le texte. Étiquette : ${JSON.stringify(resume(e))}`, lus: sans ? [] : ["E:" + a.id] };
+    if (e.usage.ia === "non_autorisee") return { texte: sans ? `Accès refusé : ce document n'est pas ouvert à l'IA.` : `Accès refusé : l'étiquette de ${a.id} n'autorise pas l'IA à ouvrir le texte. Étiquette : ${JSON.stringify(resume(e))}`, vus: sans ? [] : ["E:" + a.id] };
     const d = await espace(env, esp, "lire", { id: a.id }); const debut = Math.max(0, parseInt(a.debut) || 0);
     const alerteLien = !sans && e.auto.type_source === "lien" && !debut ? await verifierLien(e, d.texte) : null;
     const morceau = d.texte.slice(debut, debut + PAGE), suite = debut + PAGE < d.texte.length ? `\n\n[… suite : lire_document avec debut=${debut + PAGE} ; ${d.texte.length} caractères au total]` : "";
     const w = [...avertissements(e), ...(alerteLien ? [alerteLien] : [])];
     const tete = sans ? `${a.id} · ${e.auto.titre}\n\n` : `${a.id} · ${e.auto.titre}\nÉtiquette : ${JSON.stringify(resume(e))}\n${w.length ? "⚠ " + w.join(" · ") + "\n" : ""}\n`;
-    return { texte: tete + morceau + suite, lus: sans ? [a.id] : [a.id, "E:" + a.id] };
+    return { texte: tete + morceau + suite, lus: [a.id], vus: sans ? [] : ["E:" + a.id] };
   }
   if (nom === "deposer_document") { const r = await espace(env, esp, "deposer", { ...a, par: client });
     return r.erreur ? { texte: r.erreur, erreur: true } : r.existant ? { texte: r.message } : { texte: `Déposé sous ${r.id} (empreinte ${r.empreinte.slice(0, 16)}…). Étiquette vide : la lire puis appeler proposer_etiquette.` }; }
@@ -283,14 +283,24 @@ async function executer(env, esp, mode, nom, a, client) {
   return { texte: "Outil inconnu", erreur: true };
 }
 
-// Comparaison du dernier essai : éléments déclarés lus / réellement ouverts depuis la déclaration précédente.
+// Comparaison d'une déclaration avec ce qui a été réellement ouvert.
+// - Un élément déclaré est appuyé s'il a été ouvert à un moment de la session (plusieurs déclarations possibles,
+//   par exemple une par question après avoir tout lu), ou, pour une étiquette E:<id>, s'il a été montré
+//   (filtre ou en-tête d'un document). Une simple liste de recherche ne vaut pas lecture.
+// - Un oubli est un élément ouvert depuis la déclaration précédente et absent de toutes les déclarations de la session.
+// - Les étiquettes seulement montrées par le filtre ne sont pas exigées dans la déclaration.
+const declares = d => [...(d.lus || []), ...(d.affirmations || []).flatMap(x => x.appuis || [])].map(String);
 function comparer(appels) {
-  let i = appels.length - 1, j = i - 1; while (j >= 0 && appels[j].outil !== "declarer_chemin") j--;
-  const reel = appels.slice(j + 1, i), decl = appels[i].arguments || {};
-  const lus = new Set(reel.flatMap(x => x.lus || [])), dl = new Set([...(decl.lus || []), ...(decl.affirmations || []).flatMap(x => x.appuis || [])].map(String));
-  const tot = dl.size + lus.size;
-  return { appels: reel.length, embellissements: [...dl].filter(x => !lus.has(x)), omissions: [...lus].filter(x => !dl.has(x)),
-           accord: tot ? +(2 * [...dl].filter(x => lus.has(x)).length / tot).toFixed(2) : 1 };
+  const i = appels.length - 1; let j = i - 1; while (j >= 0 && appels[j].outil !== "declarer_chemin") j--;
+  const avant = appels.slice(0, i), recents = appels.slice(j + 1, i);
+  const ouverts = new Set(avant.flatMap(x => x.lus || [])), montres = new Set(avant.flatMap(x => (x.vus || []).filter(v => String(v).startsWith("E:"))));
+  const dl = new Set(declares(appels[i].arguments || {}));
+  const tousDeclares = new Set(appels.slice(0, i + 1).filter(x => x.outil === "declarer_chemin").flatMap(x => declares(x.arguments || {})));
+  const appuye = x => ouverts.has(x) || montres.has(x);
+  const embellissements = [...dl].filter(x => !appuye(x));
+  const omissions = [...new Set(recents.flatMap(x => x.lus || []))].filter(x => !tousDeclares.has(x));
+  const justes = dl.size - embellissements.length, tot = dl.size + justes + omissions.length;
+  return { appels: recents.length, embellissements, omissions, accord: tot ? +(2 * justes / tot).toFixed(2) : 1 };
 }
 
 async function mcp(msg, env, esp, mode, session, nomEspace) {

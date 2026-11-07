@@ -14,7 +14,7 @@ import CORPUS from "./corpus.json";
 import { routerArchive } from "./archive.js";
 export { ArchiveEspace } from "./archive.js";
 
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 const PROTOCOLES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const STATUT_LECTURE = "proposé par l'IA, non validé par l'autorité";
 const D = Object.fromEntries(CORPUS.documents.map(d => [d.id, d]));

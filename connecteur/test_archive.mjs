@@ -66,6 +66,15 @@ assert.match((await tB("proposer_etiquette", { id: "A002", angle: "autre chose" 
 assert.equal(JSON.parse((await tB("lire_etiquette", { id: "A002" })).texte).angle, "mise à jour");
 const d = await tB("declarer_chemin", { question: "Quel délai ?", lus: ["A002", "A009"], affirmations: [{ phrase: "10 ans", appuis: ["A002"] }] });
 assert.match(d.texte, /Déclaré sans ouverture : A009/);
+// comptage du témoin : le filtre ne compte pas comme lecture ; plusieurs déclarations après lecture groupée restent justes
+{ const C = client("mcp"); await C("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "IA comptage" } }); const tC = appel(C);
+  await tC("filtrer_etiquettes"); await tC("lire_document", { id: "A001" }); await tC("lire_document", { id: "A002" });
+  const d1 = await tC("declarer_chemin", { question: "Q1", affirmations: [{ phrase: "5 ans", appuis: ["A001"] }] });
+  assert.match(d1.texte, /Accord déclaré \/ réel : 0\.67 .*Déclaré sans ouverture : aucun\. Ouvert sans être déclaré : A002\./, "étiquettes du filtre non exigées, A002 pas encore déclaré");
+  const d2 = await tC("declarer_chemin", { question: "Q2", affirmations: [{ phrase: "10 ans", appuis: ["A002", "E:A002"] }] });
+  assert.match(d2.texte, /Accord déclaré \/ réel : 1 .*Déclaré sans ouverture : aucun\. Ouvert sans être déclaré : aucun\./, "déclaration d'une question suivante appuyée sur une lecture antérieure");
+  await tC("chercher", { mots: "délai" });
+  assert.match((await tC("declarer_chemin", { question: "Q3", lus: ["A004"] })).texte, /Déclaré sans ouverture : A004/, "une liste de recherche ne vaut pas lecture"); }
 
 // --- condition A : documents seuls
 const A = client("mcp-sans-etiquettes"); await A("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "IA de test A" } });

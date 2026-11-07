@@ -41,6 +41,8 @@ Posez à Claude une question sur la MCR en lui demandant d'utiliser le connecteu
 
 Le même serveur accueille des **espaces d'archives** : une organisation, ou un essai, par espace. L'IA y dépose des documents et **propose** leur étiquette ; **seul un humain la valide**, depuis une page web dont l'adresse est distincte de celle de l'IA. L'IA infère ensuite sur les étiquettes et n'ouvre que les documents utiles. Code : `archive.js` ; étiquette : `modeles/etiquette_minimale_mcr_v0.2.schema.json`.
 
+**Comptage du témoin (v0.3.2)** : les étiquettes seulement montrées par `filtrer_etiquettes` ou en tête d'un document ne sont pas exigées dans la déclaration, mais peuvent y figurer ; une liste de recherche ne vaut pas lecture. On peut faire une déclaration par question après avoir tout lu : un appui est juste s'il a été ouvert à un moment de la session, et un oubli est un document ouvert qui ne figure dans aucune déclaration.
+
 **Créer un espace** : ouvrir `https://noyau-mcr.<sous-domaine>.workers.dev/espaces/nouveau?cle=<JOURNAL_KEY>&nom=pilote`. La page affiche trois adresses, une seule fois :
 - `…/a/<jeton>/mcp` : connecteur pour l'IA **avec étiquettes** (condition B du test) ;
 - `…/a/<jeton>/mcp-sans-etiquettes` : connecteur **documents seuls** (condition A) ;
