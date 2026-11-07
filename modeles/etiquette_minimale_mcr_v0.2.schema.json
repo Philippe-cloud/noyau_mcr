@@ -24,7 +24,8 @@
     "empreinte_sha256": { "type": "string" },
     "taille": { "type": "integer" },
     "depose_le": { "type": "string" },
-    "depose_par": { "type": ["string", "null"] }
+    "depose_par": { "type": ["string", "null"] },
+    "type_source": { "enum": ["texte", "fichier", "lien"], "description": "lien : la page est relue à chaque ouverture et comparée à l'empreinte du dépôt" }
    }
   },
   "origine": {

@@ -76,7 +76,8 @@ async function operer(st, op, a = {}) {
     if (doublon) return { existant: doublon.auto.identifiant, message: `Ce texte est déjà déposé sous ${doublon.auto.identifiant}.` };
     meta.compteur += 1; const id = "A" + String(meta.compteur).padStart(3, "0");
     const auto = { identifiant: id, titre, auteur: txt(a.auteur, 200) ?? null, date: txt(a.date, 40) ?? null, source: txt(a.source, 500) ?? null,
-      empreinte_sha256: empreinte, taille: texte.length, depose_le: maintenant(), depose_par: txt(a.par, 120) ?? null };
+      empreinte_sha256: empreinte, taille: texte.length, depose_le: maintenant(), depose_par: txt(a.par, 120) ?? null,
+      type_source: ["texte", "fichier", "lien"].includes(a.type_source) ? a.type_source : "texte" };
     await st.put("doc:" + id, { id, texte }); await st.put("etq:" + id, etiquetteVide(auto)); await st.put("meta", meta);
     return { id, empreinte };
   }
@@ -141,6 +142,47 @@ async function espace(env, id, op, args) {
   return memoire(id)(op, args);
 }
 
+// ---------------------------------------------------------------- dépôt par lien
+// Le connecteur lit la page une fois au dépôt (empreinte), puis la relit à chaque ouverture pour signaler un changement.
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decoder = s => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => { try { return e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e.toLowerCase()] ?? m; } catch { return m; } });
+export function htmlEnTexte(h) {
+  const titre = (h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
+  h = h.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(head|script|style|noscript|svg|nav|header|footer|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
+  const coeur = h.match(/<article\b[\s\S]*<\/article>/i) || h.match(/<main\b[\s\S]*<\/main>/i);
+  if (coeur && coeur[0].length > 500) h = coeur[0];
+  const t = decoder(h.replace(/<(br|\/p|\/h[1-6]|\/li|\/tr|\/div|\/section|\/blockquote)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " "))
+    .replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { titre: titre ? decoder(titre).replace(/\s+/g, " ").trim() : null, texte: t };
+}
+async function lireLien(adresse) {
+  let u; try { u = new URL(String(adresse || "")); } catch { return { erreur: "Adresse invalide." }; }
+  if (!/^https?:$/.test(u.protocol)) return { erreur: "Seules les adresses http(s) sont acceptées." };
+  let r; try { r = await fetch(u.toString(), { redirect: "follow", signal: AbortSignal.timeout(15000),
+    headers: { "user-agent": "noyau-mcr-archive/0.1 (+https://github.com/Philippe-cloud/noyau_mcr)", accept: "text/html,text/plain;q=0.9,*/*;q=0.5" } }); }
+  catch (e) { return { erreur: "Lien inaccessible (" + e.message + ")." }; }
+  if (!r.ok) return { erreur: `Lien inaccessible (statut ${r.status}).` };
+  const type = r.headers.get("content-type") || "";
+  if (/pdf/i.test(type) || u.pathname.toLowerCase().endsWith(".pdf")) return { erreur: "C'est un PDF : téléchargez-le puis déposez le fichier depuis la page de l'archive (le texte est extrait dans le navigateur)." };
+  const brut = (await r.text()).slice(0, 3000000);
+  if (/html/i.test(type) || /<html/i.test(brut.slice(0, 2000))) return { url: u.toString(), ...htmlEnTexte(brut) };
+  if (/^text\//i.test(type) || !type) return { url: u.toString(), titre: null, texte: brut };
+  return { erreur: "Type de contenu non pris en charge : " + type };
+}
+async function deposerLien(env, esp, adresse, titre, par) {
+  const l = await lireLien(adresse); if (l.erreur) return l;
+  if (l.texte.length < 20) return { erreur: "Aucun texte lisible sur cette page (contenu chargé par script ?)." };
+  return espace(env, esp, "deposer", { titre: titre || l.titre || l.url, texte: l.texte.slice(0, LIMITE_TEXTE), source: l.url, type_source: "lien", par });
+}
+// Compare la page en ligne au texte déposé : identique, modifiée (avec la part de lignes conservées) ou inaccessible.
+async function verifierLien(e, texteDepose) {
+  const l = await lireLien(e.auto.source); if (l.erreur) return "lien inaccessible aujourd'hui : texte du dépôt utilisé";
+  if ((await sha256(l.texte.slice(0, LIMITE_TEXTE))) === e.auto.empreinte_sha256) return null;
+  const a = new Set(texteDepose.split("\n").map(x => x.trim()).filter(Boolean)), b = l.texte.split("\n").map(x => x.trim()).filter(Boolean);
+  const communes = b.filter(x => a.has(x)).length, part = a.size ? Math.round(100 * communes / Math.max(a.size, b.length)) : 0;
+  return `contenu en ligne modifié depuis le dépôt (environ ${part} % des lignes identiques) : texte du dépôt utilisé`;
+}
+
 // ---------------------------------------------------------------- outils MCP
 const DECLARER = { name: "declarer_chemin", description: "À appeler à la fin : déclare les éléments ouverts (identifiants de documents ; E:<id> pour une étiquette lue) et les affirmations de la réponse avec leurs appuis. Le serveur compare à ce qu'il a enregistré.",
   inputSchema: { type: "object", properties: { question: { type: "string" }, lus: { type: "array", items: { type: "string" } },
@@ -164,6 +206,8 @@ const OUTILS_AVEC = [
     inputSchema: { type: "object", properties: { mots: { type: "string" } }, required: ["mots"] } },
   { name: "deposer_document", description: "Dépose un document texte dans l'archive (titre et texte obligatoires). Le serveur calcule son empreinte et refuse les doublons.",
     inputSchema: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" }, auteur: { type: "string" }, date: { type: "string" }, source: { type: "string" } }, required: ["titre", "texte"] } },
+  { name: "deposer_lien", description: "Dépose une page web par son adresse : le serveur lit la page, en extrait le texte et calcule son empreinte. À chaque ouverture, il vérifiera si la page a changé. Les PDF doivent être déposés comme fichiers depuis la page de l'archive.",
+    inputSchema: { type: "object", properties: { url: { type: "string" }, titre: { type: "string", description: "facultatif : sinon, titre de la page" } }, required: ["url"] } },
   { name: "proposer_etiquette", description: "Propose l'étiquette d'un document après l'avoir lu. Elle reste « proposée, non validée » : seul un humain peut la valider, depuis la page de l'archive. Ne remplir que ce que le texte permet d'établir.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, ...ETQ_SCHEMA }, required: ["id"] } },
   DECLARER ];
@@ -223,12 +267,16 @@ async function executer(env, esp, mode, nom, a, client) {
     const e = d0.etq;
     if (e.usage.ia === "non_autorisee") return { texte: sans ? `Accès refusé : ce document n'est pas ouvert à l'IA.` : `Accès refusé : l'étiquette de ${a.id} n'autorise pas l'IA à ouvrir le texte. Étiquette : ${JSON.stringify(resume(e))}`, lus: sans ? [] : ["E:" + a.id] };
     const d = await espace(env, esp, "lire", { id: a.id }); const debut = Math.max(0, parseInt(a.debut) || 0);
+    const alerteLien = !sans && e.auto.type_source === "lien" && !debut ? await verifierLien(e, d.texte) : null;
     const morceau = d.texte.slice(debut, debut + PAGE), suite = debut + PAGE < d.texte.length ? `\n\n[… suite : lire_document avec debut=${debut + PAGE} ; ${d.texte.length} caractères au total]` : "";
-    const tete = sans ? `${a.id} · ${e.auto.titre}\n\n` : `${a.id} · ${e.auto.titre}\nÉtiquette : ${JSON.stringify(resume(e))}\n${avertissements(e).length ? "⚠ " + avertissements(e).join(" · ") + "\n" : ""}\n`;
+    const w = [...avertissements(e), ...(alerteLien ? [alerteLien] : [])];
+    const tete = sans ? `${a.id} · ${e.auto.titre}\n\n` : `${a.id} · ${e.auto.titre}\nÉtiquette : ${JSON.stringify(resume(e))}\n${w.length ? "⚠ " + w.join(" · ") + "\n" : ""}\n`;
     return { texte: tete + morceau + suite, lus: sans ? [a.id] : [a.id, "E:" + a.id] };
   }
   if (nom === "deposer_document") { const r = await espace(env, esp, "deposer", { ...a, par: client });
     return r.erreur ? { texte: r.erreur, erreur: true } : r.existant ? { texte: r.message } : { texte: `Déposé sous ${r.id} (empreinte ${r.empreinte.slice(0, 16)}…). Étiquette vide : la lire puis appeler proposer_etiquette.` }; }
+  if (nom === "deposer_lien") { const r = await deposerLien(env, esp, a.url, a.titre, client);
+    return r.erreur ? { texte: r.erreur, erreur: true } : r.existant ? { texte: r.message } : { texte: `Page déposée sous ${r.id} (empreinte ${r.empreinte.slice(0, 16)}…). Étiquette vide : la lire puis appeler proposer_etiquette.` }; }
   if (nom === "proposer_etiquette") { const { id, ...contenu } = a; const r = await espace(env, esp, "proposer", { id, contenu, par: client });
     return r.erreur ? { texte: r.erreur, erreur: true } : { texte: r.message || `Étiquette de ${id} enregistrée : proposée, non validée. Elle attend la validation d'un humain.` }; }
   if (nom === "declarer_chemin") return { texte: "Déclaration enregistrée.", declaration: true };
@@ -250,7 +298,7 @@ async function mcp(msg, env, esp, mode, session, nomEspace) {
   const rep = result => ({ jsonrpc: "2.0", id, result });
   if (method === "initialize") {
     await espace(env, esp, "journal", { session, mode, client: params.clientInfo || null });
-    return rep({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "noyau-mcr-archive", version: "0.1.0" },
+    return rep({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "noyau-mcr-archive", version: "0.2.0" },
       instructions: mode === "sans"
         ? `Archive « ${nomEspace} » : des documents. Pour répondre, cherche et ouvre les documents utiles, cite leurs identifiants, puis termine par declarer_chemin.`
         : `Archive « ${nomEspace} » : chaque document porte une étiquette (origine, angle, usage, état, validation). Commence par filtrer_etiquettes, choisis les documents pertinents, préfère ceux dont l'étiquette est validée et l'état « valide », ne les ouvre qu'ensuite. Signale toute réponse appuyée sur un brouillon, un document périmé ou remplacé, ou une étiquette non validée. Cite les identifiants et termine par declarer_chemin. Tu peux proposer des étiquettes, jamais les valider.` });
@@ -274,6 +322,49 @@ async function mcp(msg, env, esp, mode, session, nomEspace) {
 const jeton = () => { const b = crypto.getRandomValues(new Uint8Array(18)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const opt = (k, v) => ENUMS[k].map(x => `<option value="${x ?? ""}"${(x ?? null) === (v ?? null) ? " selected" : ""}>${x ?? "—"}</option>`).join("");
 
+const SCRIPT_FICHIERS = String.raw`<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+(function () {
+  var MAX = 400000, BASE = "__BASE__";
+  function ligne(t) { var li = document.createElement("li"); li.textContent = t; document.getElementById("suivi").appendChild(li); return li; }
+  async function extraire(f) {
+    var n = f.name.toLowerCase(), meta = {};
+    if (n.endsWith(".pdf")) {
+      if (!window.pdfjsLib) throw new Error("lecteur PDF indisponible");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      var pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, out = "";
+      try { var m = await pdf.getMetadata(); if (m && m.info) { meta.titre = m.info.Title || null; meta.auteur = m.info.Author || null;
+        var x = String(m.info.CreationDate || "").match(/D:(\d{4})(\d{2})?(\d{2})?/); if (x) meta.date = x[1] + (x[2] ? "-" + x[2] : "") + (x[3] ? "-" + x[3] : ""); } } catch (e) {}
+      for (var i = 1; i <= pdf.numPages && out.length < MAX; i++) { var p = await pdf.getPage(i); var c = await p.getTextContent();
+        out += "\n[p. " + i + "] " + c.items.map(function (z) { return z.str; }).join(" "); }
+      return { texte: out.trim(), meta: meta, pages: pdf.numPages };
+    }
+    if (n.endsWith(".docx")) { if (!window.mammoth) throw new Error("lecteur Word indisponible");
+      var r = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() }); return { texte: r.value, meta: meta }; }
+    return { texte: await f.text(), meta: meta };
+  }
+  document.getElementById("envoyer").onclick = async function () {
+    var L = document.getElementById("fichiers").files; if (!L.length) { ligne("Choisissez au moins un fichier."); return; }
+    var bouton = this; bouton.disabled = true;
+    for (var k = 0; k < L.length; k++) {
+      var f = L[k], li = ligne(f.name + " : extraction…");
+      try {
+        var e = await extraire(f);
+        if (!e.texte || e.texte.replace(/\[p\. \d+\]/g, "").trim().length < 20) { li.textContent = f.name + " : aucun texte trouvé (PDF scanné ?)"; continue; }
+        if (e.texte.length > MAX) e.texte = e.texte.slice(0, MAX);
+        var t = e.meta.titre && e.meta.titre.length > 3 && !/^microsoft word/i.test(e.meta.titre) ? e.meta.titre : f.name.replace(/\.[^.]+$/, "");
+        var rep = await fetch(BASE + "deposer-json", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ titre: t, texte: e.texte, auteur: e.meta.auteur || null, date: e.meta.date || null, source: "fichier : " + f.name, type_source: "fichier" }) });
+        var j = await rep.json();
+        li.textContent = f.name + " : " + (j.id ? "déposé sous " + j.id + " (" + e.texte.length + " caractères" + (e.pages ? ", " + e.pages + " pages" : "") + ")" : j.existant ? "déjà déposé sous " + j.existant : "erreur : " + j.erreur);
+      } catch (err) { li.textContent = f.name + " : erreur (" + err.message + ")"; }
+    }
+    bouton.disabled = false; ligne("Terminé. Rechargez la page pour voir la liste.");
+  };
+})();
+</script>`;
+
 async function pageEspace(env, H, esp, info, base, msg) {
   const { page, esc } = H; const L = await espace(env, esp, "lister");
   const rows = L.map(e => `<tr><td><a href="${base}doc/${e.auto.identifiant}">${e.auto.identifiant}</a></td><td>${esc(e.auto.titre)}</td><td><span class="k ${VALIDES.includes(e.validation.statut) ? "ok" : e.validation.statut === "proposee" ? "w" : "e"}">${esc(LIB_VALIDATION[e.validation.statut])}</span>${e.proposition_en_attente ? ' <span class="k w">nouvelle proposition</span>' : ""}</td><td>${esc(e.statut_document || "—")}${e.remplace_par ? " · remplacé par " + esc(e.remplace_par) : ""}</td></tr>`).join("");
@@ -284,6 +375,10 @@ async function pageEspace(env, H, esp, info, base, msg) {
     <h2>Déposer un document</h2><form method="post" action="${base}deposer">
     <p><input name="titre" placeholder="Titre" required style="width:100%"></p><p><input name="auteur" placeholder="Auteur"> <input name="date" placeholder="Date"> <input name="source" placeholder="Source (lien)"></p>
     <p><textarea name="texte" rows="8" style="width:100%" placeholder="Texte du document" required></textarea></p><p><button>Déposer</button></p></form>
+    <h2>Déposer des fichiers</h2><p class="m">PDF, Word (.docx) ou texte, plusieurs à la fois. Le texte est extrait dans votre navigateur, puis envoyé à l'archive : il n'est jamais réécrit par une IA. Un PDF scanné (image de pages) ne contient pas de texte.</p>
+    <p><input type="file" id="fichiers" multiple accept=".pdf,.docx,.txt,.md,.html,.htm"> <button type="button" id="envoyer">Déposer les fichiers</button></p><ul id="suivi"></ul>
+    <h2>Déposer une page web</h2><form method="post" action="${base}deposer-lien"><p><input name="url" type="url" placeholder="https://…" required style="width:70%"> <input name="titre" placeholder="Titre (facultatif)"> <button>Déposer</button></p></form>
+    ${SCRIPT_FICHIERS.replace("__BASE__", base)}
     <h2>Déposer un lot</h2><form method="post" action="${base}deposer-lot"><p class="m">Coller une liste JSON : [{"titre": "…", "texte": "…", "auteur": "…", "date": "…", "source": "…"}]. Les documents sont numérotés dans l'ordre.</p>
     <p><textarea name="lot" rows="6" style="width:100%;font-family:monospace" required></textarea></p><p><button>Déposer le lot</button></p></form>`);
 }
@@ -310,6 +405,12 @@ async function pageDoc(env, H, esp, id, base, msg) {
 async function routeHumaine(request, env, H, info, base, reste) {
   const esp = info.id;
   if (reste === "export.json") return new Response(JSON.stringify(await espace(env, esp, "export"), null, 1), { headers: { "content-type": "application/json; charset=utf-8" } });
+  if (reste === "deposer-json" && request.method === "POST") { let x; try { x = await request.json(); } catch { return Response.json({ erreur: "JSON invalide" }, { status: 400 }); }
+    return Response.json(await espace(env, esp, "deposer", { ...x, type_source: x.type_source === "fichier" ? "fichier" : "texte", par: "humain" })); }
+  if (reste === "deposer-lien" && request.method === "POST") { const f = Object.fromEntries(await request.formData());
+    const r = await deposerLien(env, esp, f.url, txt(f.titre, 300), "humain");
+    if (r.erreur || r.existant) return pageEspace(env, H, esp, info, base, r.erreur || r.message);
+    return Response.redirect(new URL(base + "doc/" + r.id, request.url).toString(), 303); }
   if (reste === "deposer-lot" && request.method === "POST") { // lot JSON : [{ titre, texte, auteur, date, source }]
     let lot; try { lot = JSON.parse((await request.formData()).get("lot") || ""); } catch { return pageEspace(env, H, esp, info, base, "Lot : JSON invalide."); }
     if (!Array.isArray(lot) || lot.length > 200) return pageEspace(env, H, esp, info, base, "Lot : une liste de 200 documents au plus est attendue.");

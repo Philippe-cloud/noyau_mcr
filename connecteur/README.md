@@ -46,7 +46,14 @@ Le même serveur accueille des **espaces d'archives** : une organisation, ou un 
 - `…/a/<jeton>/mcp-sans-etiquettes` : connecteur **documents seuls** (condition A) ;
 - `…/a/h/<autre jeton>/` : page **humaine** pour déposer, valider, corriger ou refuser, et exporter les étiquettes.
 
-**Outils de l'IA (condition B)** : `filtrer_etiquettes` (point de départ), `lire_etiquette`, `lire_document` (précédé d'un rappel de l'étiquette et d'avertissements : brouillon, périmé, remplacé, non validé), `chercher`, `deposer_document`, `proposer_etiquette`, `declarer_chemin`. Aucun outil ne permet à l'IA de valider.
+**Déposer des documents** (page humaine) :
+- **des fichiers** PDF, Word (.docx) ou texte, plusieurs à la fois : le texte est extrait **dans le navigateur** (pdf.js, mammoth), sans être réécrit par une IA. Un PDF scanné ne contient pas de texte ;
+- **une page web**, par son adresse : le connecteur lit la page une fois et calcule son empreinte ; à chaque ouverture par l'IA, il la relit et signale si elle a changé ou n'est plus accessible (le texte du dépôt reste la référence). Les PDF en ligne sont à télécharger puis déposer comme fichiers ;
+- **un lot JSON**, ou un texte collé.
+
+Jusqu'à 400 000 caractères par document (une centaine de pages) ; l'IA lit les longs textes par tranches.
+
+**Outils de l'IA (condition B)** : `filtrer_etiquettes` (point de départ), `lire_etiquette`, `lire_document` (précédé d'un rappel de l'étiquette et d'avertissements : brouillon, périmé, remplacé, non validé, page en ligne modifiée), `chercher`, `deposer_document`, `deposer_lien`, `proposer_etiquette`, `declarer_chemin`. Aucun outil ne permet à l'IA de valider.
 **Condition A** : `lister_documents`, `lire_document`, `chercher`, `declarer_chemin`, sans aucune information d'étiquette.
 
 **Règles** :
