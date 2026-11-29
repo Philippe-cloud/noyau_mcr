@@ -14,7 +14,7 @@ import CORPUS from "./corpus.json";
 import { routerArchive } from "./archive.js";
 export { ArchiveEspace } from "./archive.js";
 
-const VERSION = "0.3.2";
+const VERSION = "0.3.3";
 const PROTOCOLES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const STATUT_LECTURE = "proposé par l'IA, non validé par l'autorité";
 const D = Object.fromEntries(CORPUS.documents.map(d => [d.id, d]));
@@ -57,7 +57,7 @@ function executer(nom, a) {
   }
   if (nom === "lire_document") {
     const d = D[a.id]; if (!d) return { texte: `Document inconnu : ${a.id}`, vus: [], erreur: true };
-    return { texte: `${d.id} · ${d.titre}\nAuteur(s) : ${d.auteurs.join(", ") || "non précisé"} · ${d.date || "s.d."} · ${d.type}\nRésumé (${d.base_du_resume}, ${STATUT_LECTURE}) :\n${d.resume}\nNotions indexées : ${d.notions.map(x => C[x] ? `${x} (${C[x].libelle})` : x).join(", ")}`, lus: [d.id] };
+    return { texte: `${d.id} · ${d.titre}\nAuteur(s) : ${d.auteurs.join(", ") || "non précisé"} · ${d.date || "s.d."} · ${d.type}\nRésumé (${d.base_du_resume}, ${STATUT_LECTURE}) :\n${d.resume}${d.ecart ? `\nÉcart à trancher avec l'auteure : ${d.ecart}` : ""}\nNotions indexées : ${d.notions.map(x => C[x] ? `${x} (${C[x].libelle})` : x).join(", ")}`, lus: [d.id] };
   }
   if (nom === "lire_notion") {
     const c = C[a.id]; if (!c) return { texte: `Notion inconnue : ${a.id}`, vus: [], erreur: true };
