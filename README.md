@@ -78,7 +78,7 @@ Le fichier pivot `corpus/mcr/entrees/corpus_mcr.json` prépare le recueil de la 
 - `problemes` et `liens` : propositions à confirmer en entretien (von Neumann, Wigner, Bell, Kolmogorov, de Broglie, Popper ; Rivoire, Boulouet, cindyniques).
 - `hypotheses`, `temoignages` : vides, remplis à partir des fiches d'étiquetage, selon les `gabarits`.
 - `glossaire` : huit notions, avec la définition à l'époque de l'apparition et la définition d'aujourd'hui.
-- `entretiens`, `questionsEntretien` : les séances et leurs questions (H, P, A, B, F, R, C, D).
+- `entretiens` : les séances (date, témoin, enregistrement, transcription). Les questions d'exploration seront formulées après les entretiens.
 
 ## Étiquettes de provenance
 
