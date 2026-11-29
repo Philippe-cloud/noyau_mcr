@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trajectoire de Mioara</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{--ink:#1B2433;--muted:#4A5568;--line:#DDE3EC;--line2:#B7C3D6;--bg2:#F6F8FB;--acc:#2E5597;--acc2:#1F3864;--accbg:#E8EEF7;--prop:#8A4B08;--propbg:#FDF2E2;--ok:#1F6B3A;--okbg:#E6F3EA;--warn:#9A3412}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;color:var(--ink);background:#fff;font-size:16px;line-height:1.45}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+.top{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.top h1{margin:0;font-size:20px}
+.etat{font-size:13px;color:var(--muted)}
+main{max-width:980px;margin:0 auto;padding:16px 16px 60px}
+p.aide{color:var(--muted);margin:4px 0 14px}
+button{font:inherit;cursor:pointer}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:#fff;color:var(--ink);font-size:15px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.pt{min-height:36px;font-size:14px;padding:0 10px}
+.lien{border:0;background:none;color:var(--acc);padding:4px 0;font-size:14px;min-height:32px}
+.lien.danger{color:var(--warn)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;width:100%}
+textarea{min-height:80px;resize:vertical}
+label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.q{border:1px solid var(--line);border-radius:14px;margin:0 0 16px;background:#fff}
+.qh{display:flex;gap:10px;align-items:flex-start;padding:14px;background:var(--bg2);border-radius:14px 14px 0 0;border-bottom:1px solid var(--line)}
+.qh .num{font-weight:700;color:var(--acc2);padding-top:9px;white-space:nowrap}
+.qh textarea{min-height:48px;font-weight:600;background:#fff}
+.qb{padding:14px}
+.doc{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:12px;margin:0 0 12px}
+.doc h3{margin:0 0 8px;font-size:15px;color:var(--acc2)}
+.el{border-top:1px solid var(--line);padding:10px 0 4px}
+.el .type{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;margin-bottom:6px}
+.t-passage{background:var(--accbg);color:var(--acc2)}.t-temoignage{background:var(--propbg);color:var(--prop)}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}.chk input{width:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--okbg);color:var(--ok);border-radius:999px;padding:2px 4px 2px 10px;font-size:14px}
+.chip button{border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:2px 6px;min-height:28px}
+.vide{color:var(--muted);font-size:15px;padding:24px;border:1px dashed var(--line2);border-radius:12px;text-align:center}
+.msg{font-size:14px;color:var(--ok);min-height:1.2em}
+.cache{display:none}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.qh{flex-direction:column}.qh .num{padding-top:0}}
+</style>
+</head>
+<body>
+<header><div class="top">
+ <div><h1>Trajectoire de Mioara</h1><div class="etat" id="etat">Enregistrée dans ce navigateur. Exportez le fichier pour la garder.</div></div>
+ <div class="row">
+  <button class="btn" id="exp">Exporter (JSON)</button>
+  <label class="btn" style="display:inline-flex;align-items:center;color:var(--ink);font-size:15px;cursor:pointer">Importer<input type="file" id="imp" accept=".json,application/json" class="cache"></label>
+  <button class="btn" id="neuf">Nouvelle</button>
+ </div>
+</div></header>
+<main>
+ <p class="aide">On part d'une question. On y associe un ou plusieurs documents, décrits (pas importés). Pour chaque document, on cite les passages ou on recueille les témoignages, puis on ajoute les concepts en jeu. Tout reste « à vérifier » tant que le passage n'a pas été lu dans le texte.</p>
+ <div class="msg" id="msg" role="status"></div>
+ <div id="liste"></div>
+ <div class="row" style="margin-top:8px"><button class="btn pri" id="addQ">Ajouter une question</button></div>
+ <p class="aide" style="margin-top:24px"><a href="../">Revenir à Trajectoire</a></p>
+</main>
+<datalist id="concepts"></datalist>
+<script>
+"use strict";
+{
+const FORMAT="trajectoire-mioara-v1", KEY="trajectoire-mioara-v1";
+const CONCEPTS=["mécanique quantique","probabilité","information","description","relativisation","conceptualisation","opération de génération (G)","entité-objet (œ)","vue / qualification (V)","description relativisée","factuel a-conceptuel / substrat","magic leap (saut)","description de base transférée","métaconceptualisation","probabilités factuelles relativisées","infra-mécanique quantique (IQM)","réalisme naïf / trompe-l’œil conceptuel","indéterminisme essentiel","algorithme A[D0]","arbre de probabilité","fonctionnelle d’opacité (W)","référentiel épistémique","complexité","logique génétique relativisée","seconde mécanique quantique factuelle (FQM2)","Kolmogorov","Shannon","Bell (théorème)","de Broglie","Bohm","Popper","Hilbert-Dirac (formalisme)","Kant","von Neumann (preuve d'impossibilité)","Wigner (théorème sur les probabilités jointes)","Einstein","objectivité","complétude (de la mécanique quantique)","localité","probabilité jointe"];
+const NATURES=["écrit publié","manuscrit","notes","lettre","photo","objet","enregistrement audio ou vidéo","autre"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const now=()=>new Date().toISOString();
+const neuf=()=>({format:FORMAT,creee:now(),modifiee:now(),questions:[]});
+let S=neuf();
+try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.format===FORMAT)S=o}catch(e){}
+let tSave=null;
+function sauver(){S.modifiee=now();clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));$("etat").textContent="Enregistrée dans ce navigateur à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+". Exportez le fichier pour la garder."}catch(e){$("etat").textContent="Ce navigateur ne garde pas les données : exportez le fichier."}},300)}
+function msg(t){$("msg").textContent=t;if(t)setTimeout(()=>{if($("msg").textContent===t)$("msg").textContent=""},3000)}
+$("concepts").innerHTML=CONCEPTS.map(c=>`<option value="${esc(c)}">`).join("");
+
+const fQ=id=>S.questions.find(q=>q.id===id);
+const fD=(q,id)=>q.documents.find(d=>d.id===id);
+
+function rendre(){
+ const L=$("liste");
+ if(!S.questions.length){L.innerHTML=`<div class="vide">Aucune question pour l'instant. Commencez par « Ajouter une question ».</div>`;return}
+ L.innerHTML=S.questions.map((q,i)=>`
+ <section class="q" data-q="${q.id}">
+  <div class="qh"><span class="num">Q${i+1}</span>
+   <label style="flex:1">La question<textarea data-f="texte" placeholder="Par exemple : où émerge explicitement la MCR ?">${esc(q.texte)}</textarea></label>
+  </div>
+  <div class="qb">
+   <div class="grid"><label>Entretien (date)<input type="date" data-f="entretien" value="${esc(q.entretien)}"></label>
+   <label>Minute dans l'enregistrement<input data-f="minute" value="${esc(q.minute)}" placeholder="12:40"></label></div>
+   <h3 style="font-size:15px;margin:16px 0 8px">Documents associés</h3>
+   ${q.documents.length?q.documents.map((d,j)=>rendreDoc(q,d,j)).join(""):`<p class="aide">Aucun document pour cette question.</p>`}
+   <div class="row"><button class="btn pt" data-a="addD">Décrire un document</button>
+   <button class="lien danger" data-a="delQ">Supprimer la question</button></div>
+  </div>
+ </section>`).join("");
+}
+function rendreDoc(q,d,j){
+ return `<div class="doc" data-d="${d.id}">
+  <h3>Document ${j+1}</h3>
+  <div class="grid">
+   <label style="grid-column:1/-1">Titre<input data-f="titre" value="${esc(d.titre)}" placeholder="Titre ou description (pour une photo : ce qu'elle montre)"></label>
+   <label>Auteur(s)<input data-f="auteurs" value="${esc(d.auteurs)}"></label>
+   <label>Date<input data-f="date" value="${esc(d.date)}" placeholder="1964"></label>
+   <label>Nature<select data-f="nature">${NATURES.map(n=>`<option${n===d.nature?" selected":""}>${esc(n)}</option>`).join("")}</select></label>
+   <label>Référence ou lieu de conservation<input data-f="reference" value="${esc(d.reference)}" placeholder="éditeur, revue, identifiant D…, ou chez elle"></label>
+  </div>
+  <div style="margin-top:10px">
+   ${d.elements.map(e=>`<div class="el" data-e="${e.id}">
+     <span class="type t-${e.type}">${e.type==="passage"?"Passage cité":"Témoignage"}</span>
+     <label>${e.type==="passage"?"Le passage (ses mots ou le texte)":"Ce qu'elle dit (souvenir, anecdote, ce que montre la photo…)"}<textarea data-f="texte">${esc(e.texte)}</textarea></label>
+     <div class="grid" style="margin-top:8px">
+      <label>${e.type==="passage"?"Page, section":"Repère dans le document"}<input data-f="localisation" value="${esc(e.localisation)}"></label>
+      <label>Minute dans l'enregistrement<input data-f="minute" value="${esc(e.minute)}" placeholder="12:40"></label>
+     </div>
+     <div class="row" style="justify-content:space-between">
+      <label class="chk"><input type="checkbox" data-f="verifie"${e.verifie?" checked":""}> Vérifié dans le texte</label>
+      <button class="lien danger" data-a="delE">Retirer</button>
+     </div>
+   </div>`).join("")}
+   <div class="row" style="margin-top:8px"><button class="btn pt" data-a="addP">Citer un passage</button><button class="btn pt" data-a="addT">Recueillir un témoignage</button></div>
+  </div>
+  <div style="margin-top:12px">
+   <label>Concepts<div class="row" style="flex-wrap:nowrap"><input list="concepts" data-a="cIn" placeholder="Choisir ou écrire un concept, puis Entrée"><button class="btn pt" data-a="addC">Ajouter</button></div></label>
+   <div class="chips">${d.concepts.map((c,k)=>`<span class="chip">${esc(c)}<button data-a="delC" data-k="${k}" aria-label="Retirer ${esc(c)}">×</button></span>`).join("")}</div>
+  </div>
+  <button class="lien danger" data-a="delD">Supprimer ce document</button>
+ </div>`;
+}
+function cible(el){const qe=el.closest("[data-q]"),de=el.closest("[data-d]"),ee=el.closest("[data-e]");
+ const q=qe&&fQ(qe.dataset.q),d=q&&de&&fD(q,de.dataset.d),e=d&&ee&&d.elements.find(x=>x.id===ee.dataset.e);return{q,d,e}}
+$("liste").addEventListener("input",ev=>{const t=ev.target,f=t.dataset.f;if(!f)return;const {q,d,e}=cible(t);const o=e||d||q;if(!o)return;o[f]=t.type==="checkbox"?t.checked:t.value;sauver()});
+$("liste").addEventListener("change",ev=>{const t=ev.target;if(t.dataset.f&&(t.type==="checkbox"||t.tagName==="SELECT")){const {q,d,e}=cible(t);const o=e||d||q;o[t.dataset.f]=t.type==="checkbox"?t.checked:t.value;sauver()}});
+function ajouterConcept(btn){const {d}=cible(btn);const inp=btn.closest(".doc").querySelector("[data-a=cIn]");const v=inp.value.trim();if(!v)return;if(!d.concepts.includes(v))d.concepts.push(v);sauver();rendre();const n=document.querySelector(`[data-d="${d.id}"] [data-a=cIn]`);if(n)n.focus()}
+$("liste").addEventListener("keydown",ev=>{if(ev.target.dataset.a==="cIn"&&ev.key==="Enter"){ev.preventDefault();ajouterConcept(ev.target)}});
+let confirmer=null;
+$("liste").addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b||b.tagName==="INPUT")return;const a=b.dataset.a;const {q,d,e}=cible(b);
+ const sur=()=>{if(confirmer===b){confirmer=null;return true}confirmer=b;b.textContent="Cliquer à nouveau pour confirmer";setTimeout(()=>{if(confirmer===b){confirmer=null;rendre()}},3000);return false};
+ if(a==="addD"){q.documents.push({id:uid("d"),titre:"",auteurs:"",date:"",nature:NATURES[0],reference:"",elements:[],concepts:[]})}
+ else if(a==="addP"||a==="addT"){d.elements.push({id:uid("e"),type:a==="addP"?"passage":"temoignage",texte:"",localisation:"",minute:"",verifie:false})}
+ else if(a==="addC"){ajouterConcept(b);return}
+ else if(a==="delC"){d.concepts.splice(+b.dataset.k,1)}
+ else if(a==="delE"){if(!sur())return;d.elements=d.elements.filter(x=>x!==e)}
+ else if(a==="delD"){if(!sur())return;q.documents=q.documents.filter(x=>x!==d)}
+ else if(a==="delQ"){if(!sur())return;S.questions=S.questions.filter(x=>x!==q)}
+ else return;
+ sauver();rendre();
+});
+$("addQ").addEventListener("click",()=>{S.questions.push({id:uid("q"),texte:"",entretien:"",minute:"",documents:[]});sauver();rendre();const t=document.querySelectorAll(".q textarea[data-f=texte]");t[t.length-1].focus()});
+$("exp").addEventListener("click",()=>{try{const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="trajectoire_mioara_"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);msg("Fichier exporté.")}catch(e){msg("L'export n'a pas fonctionné dans ce navigateur.")}});
+$("imp").addEventListener("change",async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f)return;try{const o=JSON.parse(await f.text());if(!o||o.format!==FORMAT||!Array.isArray(o.questions))throw 0;S=o;sauver();rendre();msg("Trajectoire importée : "+o.questions.length+" question(s).")}catch(e){msg("Ce fichier n'est pas une trajectoire de Mioara exportée depuis cette page.")}});
+let confNeuf=false;
+$("neuf").addEventListener("click",()=>{if(!confNeuf){confNeuf=true;$("neuf").textContent="Confirmer (exportez d'abord)";setTimeout(()=>{confNeuf=false;$("neuf").textContent="Nouvelle"},4000);return}confNeuf=false;$("neuf").textContent="Nouvelle";S=neuf();sauver();rendre();msg("Nouvelle trajectoire.")});
+rendre();
+}
+</script>
+</body>
+</html>
