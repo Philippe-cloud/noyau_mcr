@@ -89,6 +89,8 @@ Le dépôt tient un registre de preuves : `preuves/registre.jsonl`. Chaque ligne
 - **Tout autre fichier** (l'enregistrement d'un entretien, une transcription, une fiche validée) : calculer son empreinte sur son propre ordinateur, par exemple avec le bouton « Calculer » de la page Trajectoire de Mioara, puis lancer le workflow à la main (Actions → « Horodatage des preuves » → « Run workflow ») en collant l'empreinte. **Seule l'empreinte quitte l'ordinateur, jamais le contenu.**
 - **Vérifier une preuve** : `./outils/verifier_preuve.sh <fichier ou empreinte> <jeton .tsr>` (nécessite OpenSSL).
 
+Mode d'emploi complet : [preuves/NOTE.md](preuves/NOTE.md).
+
 Une preuve atteste **quand** un contenu existait, pas **qui** l'a validé ni **qu'il est juste** : la validation par l'auteure reste l'acte qui fait autorité.
 
 ## Étiquettes de provenance
