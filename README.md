@@ -81,6 +81,16 @@ Le fichier pivot `corpus/mcr/entrees/corpus_mcr.json` prépare le recueil de la 
 - `glossaire` : huit notions, avec la définition à l'époque de l'apparition et la définition d'aujourd'hui.
 - `entretiens` : les séances (date, témoin, enregistrement, transcription). Les questions d'exploration seront formulées après les entretiens.
 
+## Preuves horodatées
+
+Le dépôt tient un registre de preuves : `preuves/registre.jsonl`. Chaque ligne atteste qu'un contenu existait sous cette forme exacte à une date donnée. Elle porte l'empreinte SHA-256 du contenu, le jeton d'horodatage RFC 3161 délivré par une autorité indépendante (FreeTSA, avec DigiCert en secours) et l'empreinte de la ligne précédente : le registre est chaîné, une ligne modifiée casse la chaîne.
+
+- **Le fichier pivot** est horodaté automatiquement à chaque nouvelle version (workflow « Horodatage des preuves »).
+- **Tout autre fichier** (l'enregistrement d'un entretien, une transcription, une fiche validée) : calculer son empreinte sur son propre ordinateur, par exemple avec le bouton « Calculer » de la page Trajectoire de Mioara, puis lancer le workflow à la main (Actions → « Horodatage des preuves » → « Run workflow ») en collant l'empreinte. **Seule l'empreinte quitte l'ordinateur, jamais le contenu.**
+- **Vérifier une preuve** : `./outils/verifier_preuve.sh <fichier ou empreinte> <jeton .tsr>` (nécessite OpenSSL).
+
+Une preuve atteste **quand** un contenu existait, pas **qui** l'a validé ni **qu'il est juste** : la validation par l'auteure reste l'acte qui fait autorité.
+
 ## Étiquettes de provenance
 
 Comme l'étiquette cousue dans un vêtement, une étiquette de provenance accompagne chaque élément archivé et dit, toujours dans le même ordre : **composition** (sources, pages, ce qu'on en a fait), **fabrication**, **validations**, **statut et vue**, **filiation**, **usage** (citation, diffusion, entraînement des IA). Ce qui manque reste marqué « non renseigné ».

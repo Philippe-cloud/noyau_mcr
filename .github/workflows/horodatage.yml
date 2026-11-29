@@ -1,0 +1,46 @@
+name: Horodatage des preuves
+on:
+  push:
+    branches: [main]
+    paths: ['corpus/mcr/entrees/corpus_mcr.json']
+  workflow_dispatch:
+    inputs:
+      empreinte:
+        description: "Empreinte SHA-256 du fichier à horodater (64 caractères). Laisser vide pour horodater la version actuelle du fichier pivot."
+        required: false
+        default: ""
+      etape:
+        description: "Étape du processus (par exemple : enregistrement de l'entretien, fiche vérifiée, validation par l'auteure)"
+        required: false
+        default: ""
+      libelle:
+        description: "Ce que désigne l'empreinte (par exemple : MMS_2026-12-02_matin.m4a)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: preuves
+  cancel-in-progress: false
+jobs:
+  horodater:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Horodater l'empreinte auprès d'une autorité RFC 3161
+        env:
+          EMPREINTE: ${{ github.event.inputs.empreinte }}
+          ETAPE: ${{ github.event.inputs.etape }}
+          LIBELLE: ${{ github.event.inputs.libelle }}
+          COMMIT: ${{ github.sha }}
+        run: python3 outils/horodater.py
+      - name: Enregistrer la preuve dans le registre
+        run: |
+          git config user.name "horodatage"
+          git config user.email "horodatage@users.noreply.github.com"
+          git add preuves
+          git diff --cached --quiet && exit 0
+          N=$(wc -l < preuves/registre.jsonl)
+          git commit -m "Preuve n° $N horodatée [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1
