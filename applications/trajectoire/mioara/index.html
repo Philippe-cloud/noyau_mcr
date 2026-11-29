@@ -59,7 +59,7 @@ label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
  </div>
 </div></header>
 <main>
- <p class="aide">On part d'une question et de sa réponse, transcrite. On y associe un ou plusieurs documents, décrits (pas importés). Pour chaque document, on cite les passages ou on recueille les témoignages, puis on ajoute les concepts en jeu. Enfin, on formule la réponse à la question, avec ses appuis. Tout reste « à vérifier » tant que le passage n'a pas été lu dans le texte.</p>
+ <p class="aide">On part d'une question et de sa réponse, transcrite. On y associe un ou plusieurs documents, décrits (pas importés). Pour chaque document, on cite les passages ou on recueille les témoignages, puis on ajoute les concepts en jeu. Enfin, on formule la réponse à la question, avec ses appuis. L'empreinte d'un fichier (l'enregistrement, un document numérique) se calcule ici sans l'envoyer ; on l'horodate ensuite dans le dépôt (Actions → « Horodatage des preuves »), et on reporte le numéro de preuve. Tout reste « à vérifier » tant que le passage n'a pas été lu dans le texte.</p>
  <div class="msg" id="msg" role="status"></div>
  <div id="liste"></div>
  <div class="row" style="margin-top:8px"><button class="btn pri" id="addQ">Ajouter une question</button></div>
@@ -99,6 +99,10 @@ function rendre(){
   <div class="qb">
    <div class="grid"><label>Entretien (date)<input type="date" data-f="entretien" value="${esc(q.entretien)}"></label>
    <label>Minutes de la réponse dans l'enregistrement<input data-f="minute" value="${esc(q.minute)}" placeholder="12:40 à 18:05"></label></div>
+   <div class="grid" style="margin-top:8px">
+    <label>Empreinte de l'enregistrement (SHA-256)<div class="row" style="flex-wrap:nowrap"><input data-f="enr_empreinte" value="${esc(q.enr_empreinte)}" placeholder="calculée sur cet ordinateur, rien n'est envoyé" style="font-family:monospace;font-size:13px"><button class="btn pt" data-a="emp" data-champ="enr_empreinte">Calculer</button></div></label>
+    <label>N° de preuve dans le registre<input data-f="enr_preuve" value="${esc(q.enr_preuve)}" placeholder="après horodatage"></label>
+   </div>
    <label style="margin-top:12px">Sa réponse, transcrite (ses mots, tels qu'elle les dit)<textarea data-f="reponse" class="transc" placeholder="Collez ou écrivez ici la transcription de sa réponse.">${esc(q.reponse)}</textarea></label>
    <h3 style="font-size:15px;margin:16px 0 8px">Documents associés</h3>
    ${q.documents.length?q.documents.map((d,j)=>rendreDoc(q,d,j)).join(""):`<p class="aide">Aucun document pour cette question.</p>`}
@@ -125,6 +129,10 @@ function rendreDoc(q,d,j){
    <label>Nature<select data-f="nature">${NATURES.map(n=>`<option${n===d.nature?" selected":""}>${esc(n)}</option>`).join("")}</select></label>
    <label>Référence ou lieu de conservation<input data-f="reference" value="${esc(d.reference)}" placeholder="éditeur, revue, identifiant D…, ou chez elle"></label>
   </div>
+   <div class="grid" style="margin-top:8px">
+    <label>Empreinte du fichier, s'il est numérique (SHA-256)<div class="row" style="flex-wrap:nowrap"><input data-f="empreinte" value="${esc(d.empreinte)}" placeholder="calculée sur cet ordinateur, rien n'est envoyé" style="font-family:monospace;font-size:13px"><button class="btn pt" data-a="emp" data-champ="empreinte">Calculer</button></div></label>
+    <label>N° de preuve dans le registre<input data-f="preuve" value="${esc(d.preuve)}" placeholder="après horodatage"></label>
+   </div>
   <div style="margin-top:10px">
    ${d.elements.map(e=>`<div class="el" data-e="${e.id}">
      <span class="type t-${e.type}">${e.type==="passage"?"Passage cité":"Témoignage"}</span>
@@ -153,11 +161,22 @@ $("liste").addEventListener("input",ev=>{const t=ev.target,f=t.dataset.f;if(!f)r
 $("liste").addEventListener("change",ev=>{const t=ev.target;if(t.dataset.f&&(t.type==="checkbox"||t.tagName==="SELECT")){const {q,d,e}=cible(t);const o=e||d||q;o[t.dataset.f]=t.type==="checkbox"?t.checked:t.value;sauver()}});
 function ajouterConcept(btn){const {d}=cible(btn);const inp=btn.closest(".doc").querySelector("[data-a=cIn]");const v=inp.value.trim();if(!v)return;if(!d.concepts.includes(v))d.concepts.push(v);sauver();rendre();const n=document.querySelector(`[data-d="${d.id}"] [data-a=cIn]`);if(n)n.focus()}
 $("liste").addEventListener("keydown",ev=>{if(ev.target.dataset.a==="cIn"&&ev.key==="Enter"){ev.preventDefault();ajouterConcept(ev.target)}});
+
+function calculerEmpreinte(btn,o){
+ const champ=btn.dataset.champ;const inp=document.createElement("input");inp.type="file";
+ inp.addEventListener("change",async()=>{const f=inp.files[0];if(!f)return;const old=btn.textContent;btn.textContent="Calcul…";btn.disabled=true;
+  try{const buf=await f.arrayBuffer();const h=await crypto.subtle.digest("SHA-256",buf);const hex=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("");
+   o[champ]=hex;sauver();rendre();msg("Empreinte calculée pour « "+f.name+" ». Le fichier n'a pas quitté cet ordinateur.")}
+  catch(err){msg("Calcul impossible pour ce fichier (trop volumineux pour ce navigateur ?).")}
+  finally{btn.textContent=old;btn.disabled=false}});
+ inp.click();
+}
 let confirmer=null;
 $("liste").addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b||b.tagName==="INPUT")return;const a=b.dataset.a;const {q,d,e}=cible(b);
  const sur=()=>{if(confirmer===b){confirmer=null;return true}confirmer=b;b.textContent="Cliquer à nouveau pour confirmer";setTimeout(()=>{if(confirmer===b){confirmer=null;rendre()}},3000);return false};
  if(a==="addD"){q.documents.push({id:uid("d"),titre:"",auteurs:"",date:"",nature:NATURES[0],reference:"",elements:[],concepts:[]})}
  else if(a==="addP"||a==="addT"){d.elements.push({id:uid("e"),type:a==="addP"?"passage":"temoignage",texte:"",localisation:"",minute:"",verifie:false})}
+ else if(a==="emp"){calculerEmpreinte(b,e||d||q);return}
  else if(a==="addC"){ajouterConcept(b);return}
  else if(a==="delC"){d.concepts.splice(+b.dataset.k,1)}
  else if(a==="delE"){if(!sur())return;d.elements=d.elements.filter(x=>x!==e)}
