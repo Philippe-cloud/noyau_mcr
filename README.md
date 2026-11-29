@@ -69,6 +69,17 @@ Côté autorité, la **trajectoire fondatrice** est reconstituée à partir de l
 
 Le savoir propre n'a pas le même statut selon l'acteur : contribution fondatrice pour l'autorité, vue légitime pour l'apprenant, part non vérifiable pour l'IA. Le plafond d'ancrage ne vaut que pour l'IA.
 
+## Trajectoire de l'auteure (entretiens)
+
+Le fichier pivot `corpus/mcr/entrees/corpus_mcr.json` prépare le recueil de la trajectoire de Mioara Mugur-Schächter par entretiens (premier entretien : 2 décembre 2026). Tout y est **proposé, non validé** tant que la chaîne datée n'est pas complète : rédaction (Philippe), relecture (Doina), validation (Mioara).
+
+- `docs` : 61 documents. D62–D71 ont été ajoutés d'après la synthèse D11 et le web, sans consultation du texte. Le champ `ecart` signale ce qui est à trancher avec l'auteure (dates, titres, relectures).
+- `typesLien` : trois sortes de liens avec d'autres chercheurs. La **filiation** (elle hérite d'un auteur), la **réponse apportée** (elle répond à un problème laissé ouvert) et l'**apport** (un tiers expérimente la MCR dans son champ : ramification). Chacune correspond à des relations de l'application Trajectoire.
+- `problemes` et `liens` : propositions à confirmer en entretien (von Neumann, Wigner, Bell, Kolmogorov, de Broglie, Popper ; Rivoire, Boulouet, cindyniques).
+- `hypotheses`, `temoignages` : vides, remplis à partir des fiches d'étiquetage, selon les `gabarits`.
+- `glossaire` : huit notions, avec la définition à l'époque de l'apparition et la définition d'aujourd'hui.
+- `entretiens`, `questionsEntretien` : les séances et leurs questions (H, P, A, B, F, R, C, D).
+
 ## Étiquettes de provenance
 
 Comme l'étiquette cousue dans un vêtement, une étiquette de provenance accompagne chaque élément archivé et dit, toujours dans le même ordre : **composition** (sources, pages, ce qu'on en a fait), **fabrication**, **validations**, **statut et vue**, **filiation**, **usage** (citation, diffusion, entraînement des IA). Ce qui manque reste marqué « non renseigné ».

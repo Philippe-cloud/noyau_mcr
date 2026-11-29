@@ -170,7 +170,7 @@ const CHAMPS=[
  ["titre","Titre","", "ia"],["auteurs","Auteur(s)","","ia"],["date","Date","","ia"],
  ["nature","Nature","original ou repris d'un autre document","ia"],
  ["part_ia","Part d'IA","aucune, un peu, beaucoup, inconnue","ia"],
- ["a_partir_de","À partir de (filiation)","une source par ligne : source — apport (reprend, étend, applique, conteste, s'inspire de)","ia"],
+ ["a_partir_de","À partir de (liens)","une source par ligne : source — lien (filiation : reprend, s'inspire de ; réponse apportée : conteste, étend ; apport : applique)","ia"],
  ["visee","Visée","pour quoi ce document a été produit","ia"],
  ["point_de_vue","Point de vue","sous quel angle, pour qui","ia"],
  ["non_traite","Ce qui n'est pas traité","frontières du document","ia"],
@@ -333,7 +333,7 @@ Vues déjà utilisées dans la trajectoire (réutilise-en une si elle convient, 
 Règles :
 - N'affirme que ce que le texte permet d'établir. Si une information n'est pas dans le texte, laisse la valeur vide.
 - Pour chaque champ, "appui" est un court extrait du texte (moins de 20 mots) ou "métadonnées du document" ou vide.
-- "a_partir_de" : sources que le document cite ou reprend explicitement, avec leur apport (reprend, étend, applique, conteste, s'inspire de).
+- "a_partir_de" : sources que le document cite ou reprend explicitement, avec leur lien : filiation (reprend, s'inspire de), réponse apportée (conteste, étend) ou apport (applique).
 - "vue" : libellé de 2 à 5 mots désignant l'angle sous lequel le document traite son objet.
 - Ne propose rien sur les droits de diffusion.
 Réponds uniquement par un objet JSON de cette forme :

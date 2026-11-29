@@ -254,7 +254,7 @@ function renderDetail(){const p=P(),el=$('#detail');if(!p){el.innerHTML='<h2>Dé
   <div class="lang" data-help="lang"><span class="chip ${lang==='fr'?'on':''}" data-lang="fr">FR</span><span class="chip ${lang==='en'?'on':''}" data-lang="en">EN</span></div>
   <div class="card">${esc(lang==='fr'?d.fr:d.en)}<div class="muted" style="margin-top:4px">Résumé : ${SRC[d.src]} · statut : ${vnote(d)}.</div></div>
   ${d.lien?`<div><a href="${esc(d.lien)}" target="_blank" rel="noopener" data-help="docLink">Ouvrir le document ↗</a></div>`:`<div class="muted">Pas de lien en ligne. ${esc(d.loc)}</div>`}
-  <div class="muted" style="margin-top:4px">Autorisation : ${esc(d.autorisation)} · Validation auteure : ${esc(d.validation)}</div>`}
+  <div class="muted" style="margin-top:4px">Autorisation : ${esc(d.autorisation)} · Validation auteure : ${esc(d.validation)}</div>${d.ecart?`<div class="muted" style="margin-top:4px">Écart à trancher avec l'auteure : ${esc(d.ecart)}</div>`:""}`}
  h+=`<div class="row" data-help="actions"><button class="${k?'':'ok'}" id="dKeep">${k?'Ne plus retenir':'Retenir'}</button><button id="dLink" ${k?'':'disabled'} title="${k?'':'Retenez d’abord cet élément'}">${linkFrom===sel?'Cliquez la cible…':'Relier à…'}</button><button id="dDrop">Écarter</button></div>`;
  el.innerHTML=h;$('#dKeep').onclick=()=>toggleKeep(sel);$('#dDrop').onclick=()=>discard(sel);
  $('#dLink').onclick=()=>{linkFrom=sel;renderAll();banner('Cliquez maintenant l’élément à relier dans la plante.')};
