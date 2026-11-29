@@ -33,6 +33,7 @@ label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
 .qh .num{font-weight:700;color:var(--acc2);padding-top:9px;white-space:nowrap}
 .qh textarea{min-height:48px;font-weight:600;background:#fff}
 .qb{padding:14px}
+.rep{border:1px solid var(--ok);background:var(--okbg);border-radius:10px;padding:12px;margin:6px 0 14px}
 .doc{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:12px;margin:0 0 12px}
 .doc h3{margin:0 0 8px;font-size:15px;color:var(--acc2)}
 .el{border-top:1px solid var(--line);padding:10px 0 4px}
@@ -58,7 +59,7 @@ label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
  </div>
 </div></header>
 <main>
- <p class="aide">On part d'une question et de sa réponse, transcrite. On y associe un ou plusieurs documents, décrits (pas importés). Pour chaque document, on cite les passages ou on recueille les témoignages, puis on ajoute les concepts en jeu. Tout reste « à vérifier » tant que le passage n'a pas été lu dans le texte.</p>
+ <p class="aide">On part d'une question et de sa réponse, transcrite. On y associe un ou plusieurs documents, décrits (pas importés). Pour chaque document, on cite les passages ou on recueille les témoignages, puis on ajoute les concepts en jeu. Enfin, on formule la réponse à la question, avec ses appuis. Tout reste « à vérifier » tant que le passage n'a pas été lu dans le texte.</p>
  <div class="msg" id="msg" role="status"></div>
  <div id="liste"></div>
  <div class="row" style="margin-top:8px"><button class="btn pri" id="addQ">Ajouter une question</button></div>
@@ -70,6 +71,7 @@ label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
 {
 const FORMAT="trajectoire-mioara-v1", KEY="trajectoire-mioara-v1";
 const CONCEPTS=["mécanique quantique","probabilité","information","description","relativisation","conceptualisation","opération de génération (G)","entité-objet (œ)","vue / qualification (V)","description relativisée","factuel a-conceptuel / substrat","magic leap (saut)","description de base transférée","métaconceptualisation","probabilités factuelles relativisées","infra-mécanique quantique (IQM)","réalisme naïf / trompe-l’œil conceptuel","indéterminisme essentiel","algorithme A[D0]","arbre de probabilité","fonctionnelle d’opacité (W)","référentiel épistémique","complexité","logique génétique relativisée","seconde mécanique quantique factuelle (FQM2)","Kolmogorov","Shannon","Bell (théorème)","de Broglie","Bohm","Popper","Hilbert-Dirac (formalisme)","Kant","von Neumann (preuve d'impossibilité)","Wigner (théorème sur les probabilités jointes)","Einstein","objectivité","complétude (de la mécanique quantique)","localité","probabilité jointe"];
+const STATUTS=["à vérifier","vérifiée dans les textes","relue (Doina)","validée par Mioara"];
 const NATURES=["écrit publié","manuscrit","notes","lettre","photo","objet","enregistrement audio ou vidéo","autre"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -100,8 +102,16 @@ function rendre(){
    <label style="margin-top:12px">Sa réponse, transcrite (ses mots, tels qu'elle les dit)<textarea data-f="reponse" class="transc" placeholder="Collez ou écrivez ici la transcription de sa réponse.">${esc(q.reponse)}</textarea></label>
    <h3 style="font-size:15px;margin:16px 0 8px">Documents associés</h3>
    ${q.documents.length?q.documents.map((d,j)=>rendreDoc(q,d,j)).join(""):`<p class="aide">Aucun document pour cette question.</p>`}
-   <div class="row"><button class="btn pt" data-a="addD">Décrire un document</button>
-   <button class="lien danger" data-a="delQ">Supprimer la question</button></div>
+   <div class="row" style="margin-bottom:14px"><button class="btn pt" data-a="addD">Décrire un document</button></div>
+   <div class="rep">
+    <h3 style="font-size:15px;margin:4px 0 8px">Réponse à la question</h3>
+    <label>Ce que l'on retient, en quelques phrases, avec ses appuis (documents, pages, minutes)<textarea data-f="retenue" placeholder="Par exemple : la MCR est posée explicitement en… dans… (p. …) ; elle en situe le germe dans… (12:40).">${esc(q.retenue)}</textarea></label>
+    <div class="grid" style="margin-top:8px">
+     <label>Statut<select data-f="statut">${STATUTS.map(x=>`<option${x===(q.statut||STATUTS[0])?" selected":""}>${esc(x)}</option>`).join("")}</select></label>
+     <label>Date de validation par Mioara<input type="date" data-f="validee_le" value="${esc(q.validee_le)}"></label>
+    </div>
+   </div>
+   <button class="lien danger" data-a="delQ">Supprimer la question</button>
   </div>
  </section>`).join("");
 }
@@ -156,7 +166,7 @@ $("liste").addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");i
  else return;
  sauver();rendre();
 });
-$("addQ").addEventListener("click",()=>{S.questions.push({id:uid("q"),texte:"",entretien:"",minute:"",reponse:"",documents:[]});sauver();rendre();const t=document.querySelectorAll(".q textarea[data-f=texte]");t[t.length-1].focus()});
+$("addQ").addEventListener("click",()=>{S.questions.push({id:uid("q"),texte:"",entretien:"",minute:"",reponse:"",retenue:"",statut:"à vérifier",validee_le:"",documents:[]});sauver();rendre();const t=document.querySelectorAll(".q textarea[data-f=texte]");t[t.length-1].focus()});
 $("exp").addEventListener("click",()=>{try{const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="trajectoire_mioara_"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);msg("Fichier exporté.")}catch(e){msg("L'export n'a pas fonctionné dans ce navigateur.")}});
 $("imp").addEventListener("change",async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f)return;try{const o=JSON.parse(await f.text());if(!o||o.format!==FORMAT||!Array.isArray(o.questions))throw 0;S=o;sauver();rendre();msg("Trajectoire importée : "+o.questions.length+" question(s).")}catch(e){msg("Ce fichier n'est pas une trajectoire de Mioara exportée depuis cette page.")}});
 let confNeuf=false;
