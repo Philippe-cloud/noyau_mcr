@@ -39,6 +39,7 @@ Le corpus fourni est celui de la **Méthode de Conceptualisation Relativisée (M
 | **Explorer la MCR** | https://philippe-cloud.github.io/noyau_mcr/ | parcourir le corpus en plantes, tracer sa trajectoire, valider (mode autorité) |
 | **Étiqueteuse** | https://philippe-cloud.github.io/noyau_mcr/etiqueteuse/ | créer des étiquettes de provenance pour des éléments archivés |
 | **Trajectoire** | https://philippe-cloud.github.io/noyau_mcr/trajectoire/ | déposer des documents, faire proposer leur étiquette par l'IA, la valider, voir l'arbre des vues et interroger ce noyau (l'IA ne fonctionne que dans la version Claude ; ici, l'étiquette se remplit à la main) |
+| **Trajectoire de Mioara** | https://philippe-cloud.github.io/noyau_mcr/trajectoire/mioara/ | après chaque entretien : partir d'une question, décrire les documents associés (sans les importer), citer les passages ou recueillir les témoignages, ajouter les concepts ; export et import en JSON |
 | **Exemple de filiation** | https://philippe-cloud.github.io/noyau_mcr/exemples/filiation_tendances_IA.html | graphe dynamique du chemin réel d'une recherche d'IA, action par action |
 
 Ces pages sont publiques et republiées à chaque passage de la boucle. Elles fonctionnent sans compte. Les fonctions qui font appel à l'IA (« Demander un retour », « Demander le chemin de l'IA ») ne fonctionnent que dans la version publiée sur claude.ai.
